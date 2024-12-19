@@ -40,27 +40,28 @@ const handleTextMessage = async (message) => {
   const talkerId = message.talker().id;
 
   const commands = {
-    "摸鱼": async () => {
+    摸鱼: async () => {
       const msg = await ctx.service.wechat.moyuban();
       await message.say(msg);
       await message.say(
         `如需订阅消息请发送"订阅 摸鱼"即可每日自动给您发送摸鱼信息，如果要取消订阅请发送"取消订阅 摸鱼"即可。`
       );
     },
-    "清空聊天记录": async () => {
+    清空聊天记录: async () => {
       await ctx.service.chatRedis.clearMessages(talkerId);
       await message.say("记忆已清空");
     },
-    "查看定时发送联系人": async () => {
+    查看定时发送联系人: async () => {
       if (!(await checkIsAdmin(message))) return;
       const taskUserList = await ctx.service.redisTool.getList("taskUserList");
-      const response = taskUserList.length > 0
-        ? `定时发送联系人为:\n${taskUserList.join("\n")}`
-        : `暂无定时发送联系人`;
+      const response =
+        taskUserList.length > 0
+          ? `定时发送联系人为:\n${taskUserList.join("\n")}`
+          : `暂无定时发送联系人`;
       console.log(`[${getTimestamp()}] ${response}`);
       await message.say(response);
     },
-    "早报": async () => {
+    早报: async () => {
       const data = await ctx.service.apiTool.zaobao();
       const zaobao = FileBox.fromUrl(data.image);
       await message.say(zaobao);
@@ -73,7 +74,9 @@ const handleTextMessage = async (message) => {
       handler: async () => {
         if (!(await checkIsAdmin(message))) return;
         const userName = userMsg.replace("设置定时发送联系人", "").trim();
-        const taskUserList = await ctx.service.redisTool.getList("taskUserList");
+        const taskUserList = await ctx.service.redisTool.getList(
+          "taskUserList"
+        );
         if (taskUserList.includes(userName)) {
           return await message.say(`${userName}已经在设置定时发送联系人中了`);
         }
@@ -91,10 +94,15 @@ const handleTextMessage = async (message) => {
       handler: async () => {
         if (!(await checkIsAdmin(message))) return;
         const userName = userMsg.replace("删除定时发送联系人", "").trim();
-        const count = await ctx.service.redisTool.lrem("taskUserList", 0, userName);
-        const response = count > 0
-          ? `删除${userName}定时发送联系人成功`
-          : `删除失败，找不到${userName}`;
+        const count = await ctx.service.redisTool.lrem(
+          "taskUserList",
+          0,
+          userName
+        );
+        const response =
+          count > 0
+            ? `删除${userName}定时发送联系人成功`
+            : `删除失败，找不到${userName}`;
         console.log(`[${getTimestamp()}] ${response}`);
         await message.say(response);
       },
@@ -121,6 +129,39 @@ const handleTextMessage = async (message) => {
           msg += `***********************************\n日期：${city.date}\n白天：${city.wea_day} ${city.temp_day}°C ${city.wind_day} ${city.wind_day_level}\n夜晚：${city.wea_night} ${city.temp_night}°C ${city.wind_night} ${city.wind_night_level}\n日出时间：${city.sunrise}\n日落时间：${city.sunset}\n`;
         });
         await message.say(msg);
+      },
+    },
+    {
+      regex: /^订阅/,
+      handler: async () => {
+        const type = userMsg.replace("订阅", "").trim();
+        const userName = message.talker().name();
+        if (type == "摸鱼") {
+          const taskUserList = await ctx.service.redisTool.getList(
+            "taskUserList"
+          );
+          if (taskUserList.includes(userName)) {
+            return await message.say(`请勿重复订阅`);
+          }
+          await ctx.service.redisTool.rpush("taskUserList", userName);
+        }
+        console.log(`[${getTimestamp()}] ${userName}订阅${type}成功，如要取消订阅请发送"取消订阅 ${type}"`);
+        await message.say(`订阅${type}成功`);
+      },
+    },
+    {
+      regex: /^取消订阅/,
+      handler: async () => {
+        const type = userMsg.replace("取消订阅", "").trim();
+        const userName = message.talker().name();
+        let count = 0;
+        if (type == "摸鱼") {
+          count = await ctx.service.redisTool.lrem("taskUserList", 0, userName);
+        }
+        const response =
+          count > 0 ? `取消订阅${type}成功，如要重新订阅请发送"订阅 ${type}"` : `取消失败,你没有订阅${type}`;
+        console.log(`[${getTimestamp()}] ${userName}取消订阅${type}成功`);
+        await message.say(response);
       },
     },
   ];
