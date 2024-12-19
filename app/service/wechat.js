@@ -112,9 +112,19 @@ const handleTextMessage = async (message) => {
       handler: async () => {
         const city = userMsg.replace("天气", "").trim();
         const data = await ctx.service.apiTool.tianqi(city);
-        let msg = `城市：${data.province}-${data.city}\n更新时间：${data.update_time}\n天气：${data.weather}\n当前温度：${data.temp}°C\n今日温度：${data.min_temp}°C-${data.max_temp}°C\n日出时间：${data.sunrise}\n日落时间：${data.sunset}\n出行提示：${data.aqi.air_tips}\n小时预报:\n`;
+        let msg = `城市：${data.province}-${data.city}\n更新时间：${
+          data.update_time || "暂无数据"
+        }\n天气：${data.weather || "暂无数据"}\n当前温度：${
+          data.temp || "暂无数据"
+        }°C\n今日温度：${data.min_temp || "暂无数据"}°C-${
+          data.max_temp || "暂无数据"
+        }°C\n日出时间：${data.sunrise || "暂无数据"}\n日落时间：${
+          data.sunset || "暂无数据"
+        }\n出行提示：${data.aqi.air_tips || "暂无数据"}\n小时预报:\n`;
         data.hour.forEach((hour) => {
-          msg += `${hour.time} ${hour.wea} ${hour.temp}°C ${hour.wind} ${hour.wind_level}\n`;
+          msg += `${hour.time} ${hour.wea || "暂无数据"} ${
+            hour.temp || "暂无数据"
+          }°C ${hour.wind || "暂无数据"} ${hour.wind_level || "暂无数据"}\n`;
         });
         await message.say(msg);
       },
@@ -126,7 +136,19 @@ const handleTextMessage = async (message) => {
         const data = await ctx.service.apiTool.tianqiSeven(city);
         let msg = `城市：${data[0].province}-${data[0].city}\n`;
         data.forEach((city) => {
-          msg += `***********************************\n日期：${city.date}\n白天：${city.wea_day} ${city.temp_day}°C ${city.wind_day} ${city.wind_day_level}\n夜晚：${city.wea_night} ${city.temp_night}°C ${city.wind_night} ${city.wind_night_level}\n日出时间：${city.sunrise}\n日落时间：${city.sunset}\n`;
+          msg += `***********************************\n日期：${
+            city.date
+          }\n白天：${city.wea_day || "暂无数据"} ${
+            city.temp_day || "暂无数据"
+          }°C ${city.wind_day || "暂无数据"} ${
+            city.wind_day_level || "暂无数据"
+          }\n夜晚：${city.wea_night || "暂无数据"} ${
+            city.temp_night || "暂无数据"
+          }°C ${city.wind_night || "暂无数据"} ${
+            city.wind_night_level || "暂无数据"
+          }\n日出时间：${city.sunrise || "暂无数据"}\n日落时间：${
+            city.sunset || "暂无数据"
+          }\n`;
         });
         await message.say(msg);
       },
@@ -145,7 +167,9 @@ const handleTextMessage = async (message) => {
           }
           await ctx.service.redisTool.rpush("taskUserList", userName);
         }
-        console.log(`[${getTimestamp()}] ${userName}订阅${type}成功，如要取消订阅请发送"取消订阅 ${type}"`);
+        console.log(
+          `[${getTimestamp()}] ${userName}订阅${type}成功，如要取消订阅请发送"取消订阅 ${type}"`
+        );
         await message.say(`订阅${type}成功`);
       },
     },
@@ -159,7 +183,9 @@ const handleTextMessage = async (message) => {
           count = await ctx.service.redisTool.lrem("taskUserList", 0, userName);
         }
         const response =
-          count > 0 ? `取消订阅${type}成功，如要重新订阅请发送"订阅 ${type}"` : `取消失败,你没有订阅${type}`;
+          count > 0
+            ? `取消订阅${type}成功，如要重新订阅请发送"订阅 ${type}"`
+            : `取消失败,你没有订阅${type}`;
         console.log(`[${getTimestamp()}] ${userName}取消订阅${type}成功`);
         await message.say(response);
       },
