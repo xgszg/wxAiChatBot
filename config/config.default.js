@@ -2,7 +2,7 @@
  * @Author: zhuhh zhuhh@nengfeng.com.cn
  * @Date: 2024-12-10 10:58:33
  * @LastEditors: zhuhh zhuhh@nengfeng.com.cn
- * @LastEditTime: 2024-12-18 13:49:39
+ * @LastEditTime: 2024-12-18 16:27:10
  * @FilePath: \weChatBot\config\config.default.js
  * @Description:
  */
@@ -39,8 +39,8 @@ module.exports = (appInfo) => {
 
   // 这里放你的Ai配置
   config.aiConfig = {
-    module: "grok-beta",
-    baseURL: "https://api.x.ai/v1",
+    module: "grok-beta", // 模型
+    baseURL: "https://api.x.ai/v1", // AI API地址
     apikey:
       "xai-wL0lTdBZopwKsZA70KUE4ALuNLcMQj0PKdAmS1RZj5FkwQ7GZmPiV6WvhAGkL3C5fqAKfZ8DVfpvS225", //API Key
     adminName: "小怪兽", // 管理员微信昵称
@@ -50,28 +50,12 @@ module.exports = (appInfo) => {
     chatHistory: 100, // 规定时间内最多对话多少次
   };
 
+  config.toolConfig = {
+    baseURL: "https://v2.alapi.cn",
+    token: "53NFXAEPpHvzwPyP",
+  };
   return {
     ...config,
     ...userConfig,
   };
-};
-
-exports.mysql = {
-  // 单数据库信息配置
-  client: {
-    // host
-    host: "149.104.27.190",
-    // 端口号
-    port: "3306",
-    // 用户名
-    user: "wechat",
-    // 密码
-    password: "root1234",
-    // 数据库名
-    database: "wechat",
-  },
-  // 是否加载到 app 上，默认开启
-  app: true,
-  // 是否加载到 agent 上，默认关闭
-  agent: false,
 };

@@ -1,31 +1,23 @@
-# weChatBot
+# 微信AI聊天机器人
 
-
-
-## QuickStart
-
-<!-- add docs here for user -->
-
-see [egg docs][egg] for more detail.
-
-### Development
+## 启动项目
 
 ```bash
 npm i
 npm run dev
 open http://localhost:7001/
 ```
-
-### Deploy
-
-```bash
-npm start
-npm stop
+# 开发日志
+## 2024.12.16 [V1.0.0]
 ```
-
-### npm scripts
-
-- Use `npm run lint` to check code style.
-- Use `npm test` to run unit test.
-
-[egg]: https://eggjs.org
+1.初始化项目。
+2.支持微信扫码登录机器人。
+```
+## 2024.12.19 [V1.0.1]
+```
+1.聊天支持记忆功能了
+2.支持通过聊天来配置定时发送消息的联系人。
+3.增加了APITool功能，现在可以通过一些特殊的指令调用Api以支持一些自定义的功能。
+4.增加天气查询功能，发送"天气 [city]"或者"七日天气 [city]"即可查询对应城市的天气预报。
+5.增加早报功能，发送"早报"即可返回当日的60s早报图片。
+```
