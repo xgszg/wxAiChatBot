@@ -49,6 +49,11 @@ module.exports = (appInfo) => {
     chatInterval: 3600, // 记录多少秒以内的对话（单位：秒）
     chatHistory: 100, // 规定时间内最多对话多少次
   };
+
+  config.toolConfig = {
+    baseURL: "https://v2.alapi.cn",
+    token: "53NFXAEPpHvzwPyP",
+  };
   return {
     ...config,
     ...userConfig,

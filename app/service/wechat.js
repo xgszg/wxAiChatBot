@@ -10,7 +10,7 @@ const sleep = (time) => {
   return new Promise((resolve) => {
     setTimeout(resolve, time);
   });
-}
+};
 
 const getTimestamp = () => {
   const now = new Date();
@@ -49,7 +49,7 @@ const onMessage = async (message) => {
       await ctx.service.chatRedis.clearMessages(message.talker().id);
       message.say("记忆已清空");
     } else if (userMsg == "查看定时发送联系人") {
-      if (!await checkIsAdmin(message)) {
+      if (!(await checkIsAdmin(message))) {
         return;
       }
       const taskUserList = await ctx.service.redisTool.getList("taskUserList");
@@ -65,7 +65,7 @@ const onMessage = async (message) => {
         return;
       }
     } else if (new RegExp("^设置定时发送联系人").test(userMsg)) {
-      if (!await checkIsAdmin(message)) {
+      if (!(await checkIsAdmin(message))) {
         return;
       }
       let userName = userMsg.replace("设置定时发送联系人", "").trim();
@@ -91,7 +91,7 @@ const onMessage = async (message) => {
         }
       });
     } else if (new RegExp("^删除定时发送联系人").test(userMsg)) {
-      if (!await checkIsAdmin(message)) {
+      if (!(await checkIsAdmin(message))) {
         return;
       }
       let userName = userMsg.replace("删除定时发送联系人", "").trim();
@@ -105,6 +105,24 @@ const onMessage = async (message) => {
         console.log(`[${getTimestamp()}]删除失败，找不到${userName}`);
         return;
       }
+    } else if (new RegExp("^天气").test(userMsg)) {
+      let city = userMsg.replace("天气", "").trim();
+      const data = await ctx.service.apiTool.tianqi(city);
+      let msg = `城市：${data.province}-${data.city}\n更新时间：${data.update_time}\n天气：${data.weather}\n当前温度：${data.temp}°C\n今日温度：${data.min_temp}°C-${data.max_temp}°C\n日出时间：${data.sunrise}\n日落时间：${data.sunset}\n出行提示：${data.aqi.air_tips}\n小时预报:\n`;
+      for (let i = 0; i < data.hour.length; i++) {
+        msg += `${data.hour[i].time} ${data.hour[i].wea} ${data.hour[i].temp}°C ${data.hour[i].wind} ${data.hour[i].wind_level}\n`;
+      }
+      message.say(msg);
+      return;
+    } else if (new RegExp("^七日天气").test(userMsg)) {
+      let city = userMsg.replace("七日天气", "").trim();
+      const data = await ctx.service.apiTool.tianqiSeven(city);
+      let msg = `城市：${data[0].province}-${data[0].city}\n`;
+      data.forEach((city) => {
+        msg += `***********************************\n日期：${city.date}\n白天：${city.wea_day} ${city.temp_day}°C ${city.wind_day} ${city.wind_day_level}\n夜晚：${city.wea_night} ${city.temp_night}°C ${city.wind_night} ${city.wind_night_level}\n日出时间：${city.sunrise}\n日落时间：${city.sunset}\n`;
+      });
+      message.say(msg);
+      return;
     } else {
       try {
         let msgRecord = [];
@@ -262,7 +280,7 @@ class WechatService extends Service {
     });
     return res.data;
   }
-  
+
   async sendMsg(peoples, message) {
     if (!peoples) return;
     if (Array.isArray(peoples)) {
