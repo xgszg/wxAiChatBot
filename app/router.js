@@ -2,7 +2,7 @@
  * @Author: zhuhh zhuhh@nengfeng.com.cn
  * @Date: 2024-12-10 10:58:33
  * @LastEditors: zhuhh zhuhh@nengfeng.com.cn
- * @LastEditTime: 2024-12-19 15:21:56
+ * @LastEditTime: 2024-12-19 16:43:58
  * @FilePath: \weChatBot\app\router.js
  * @Description: 
  */
@@ -19,4 +19,5 @@ module.exports = app => {
   router.get('/clearmessage', controller.chatRedis.clearMsg);
   router.get('/apiTool/tianqi', controller.apiTool.tianqi);
   router.get('/apiTool/tianqiSeven', controller.apiTool.tianqiSeven);
+  router.get('/apiTool/zaobao', controller.apiTool.zaobao);
 };

@@ -1,6 +1,7 @@
 const { Service } = require("egg");
 
 const { WechatyBuilder, ScanStatus } = require("wechaty");
+const { FileBox } = require("file-box");
 const qrcode = require("qrcode-terminal");
 let ctx;
 let wechaty;
@@ -34,158 +35,117 @@ const checkIsAdmin = async (message) => {
   }
 };
 
-const onMessage = async (message) => {
-  if (message.self()) {
-    return;
+const handleTextMessage = async (message) => {
+  const userMsg = await message.text();
+  const talkerId = message.talker().id;
+
+  const commands = {
+    "摸鱼": async () => {
+      const msg = await ctx.service.wechat.moyuban();
+      await message.say(msg);
+      await message.say(
+        `如需订阅消息请发送"订阅 摸鱼"即可每日自动给您发送摸鱼信息，如果要取消订阅请发送"取消订阅 摸鱼"即可。`
+      );
+    },
+    "清空聊天记录": async () => {
+      await ctx.service.chatRedis.clearMessages(talkerId);
+      await message.say("记忆已清空");
+    },
+    "查看定时发送联系人": async () => {
+      if (!(await checkIsAdmin(message))) return;
+      const taskUserList = await ctx.service.redisTool.getList("taskUserList");
+      const response = taskUserList.length > 0
+        ? `定时发送联系人为:\n${taskUserList.join("\n")}`
+        : `暂无定时发送联系人`;
+      console.log(`[${getTimestamp()}] ${response}`);
+      await message.say(response);
+    },
+    "早报": async () => {
+      const data = await ctx.service.apiTool.zaobao();
+      const zaobao = FileBox.fromUrl(data.image);
+      await message.say(zaobao);
+    },
+  };
+
+  const dynamicCommands = [
+    {
+      regex: /^设置定时发送联系人/,
+      handler: async () => {
+        if (!(await checkIsAdmin(message))) return;
+        const userName = userMsg.replace("设置定时发送联系人", "").trim();
+        const taskUserList = await ctx.service.redisTool.getList("taskUserList");
+        if (taskUserList.includes(userName)) {
+          return await message.say(`${userName}已经在设置定时发送联系人中了`);
+        }
+        const contact = await wechaty.Contact.find(userName);
+        if (!contact) {
+          return await message.say(`添加失败，好友中没有${userName}`);
+        }
+        await ctx.service.redisTool.rpush("taskUserList", userName);
+        await message.say(`设置${userName}为定时发送联系人成功`);
+        await contact.say(`${message.talker().name()}设置你为定时发送联系人`);
+      },
+    },
+    {
+      regex: /^删除定时发送联系人/,
+      handler: async () => {
+        if (!(await checkIsAdmin(message))) return;
+        const userName = userMsg.replace("删除定时发送联系人", "").trim();
+        const count = await ctx.service.redisTool.lrem("taskUserList", 0, userName);
+        const response = count > 0
+          ? `删除${userName}定时发送联系人成功`
+          : `删除失败，找不到${userName}`;
+        console.log(`[${getTimestamp()}] ${response}`);
+        await message.say(response);
+      },
+    },
+    {
+      regex: /^天气/,
+      handler: async () => {
+        const city = userMsg.replace("天气", "").trim();
+        const data = await ctx.service.apiTool.tianqi(city);
+        let msg = `城市：${data.province}-${data.city}\n更新时间：${data.update_time}\n天气：${data.weather}\n当前温度：${data.temp}°C\n今日温度：${data.min_temp}°C-${data.max_temp}°C\n日出时间：${data.sunrise}\n日落时间：${data.sunset}\n出行提示：${data.aqi.air_tips}\n小时预报:\n`;
+        data.hour.forEach((hour) => {
+          msg += `${hour.time} ${hour.wea} ${hour.temp}°C ${hour.wind} ${hour.wind_level}\n`;
+        });
+        await message.say(msg);
+      },
+    },
+    {
+      regex: /^七日天气/,
+      handler: async () => {
+        const city = userMsg.replace("七日天气", "").trim();
+        const data = await ctx.service.apiTool.tianqiSeven(city);
+        let msg = `城市：${data[0].province}-${data[0].city}\n`;
+        data.forEach((city) => {
+          msg += `***********************************\n日期：${city.date}\n白天：${city.wea_day} ${city.temp_day}°C ${city.wind_day} ${city.wind_day_level}\n夜晚：${city.wea_night} ${city.temp_night}°C ${city.wind_night} ${city.wind_night_level}\n日出时间：${city.sunrise}\n日落时间：${city.sunset}\n`;
+        });
+        await message.say(msg);
+      },
+    },
+  ];
+
+  // 静态指令处理
+  if (commands[userMsg]) {
+    return await commands[userMsg]();
   }
 
+  // 动态指令处理
+  for (const { regex, handler } of dynamicCommands) {
+    if (regex.test(userMsg)) {
+      return await handler();
+    }
+  }
+
+  // 默认聊天逻辑
+  await handleChatLogic(message, userMsg, talkerId);
+};
+
+const onMessage = async (message) => {
+  if (message.self()) return;
   console.log(`[${getTimestamp()}] 收到消息: ${message}`);
   if (message.type() === wechaty.Message.Type.Text) {
-    const userMsg = await message.text();
-    if (userMsg == "摸鱼") {
-      let msg = await ctx.service.wechat.moyuban();
-      message.say(msg);
-    } else if (userMsg == "清空聊天记录") {
-      await ctx.service.chatRedis.clearMessages(message.talker().id);
-      message.say("记忆已清空");
-    } else if (userMsg == "查看定时发送联系人") {
-      if (!(await checkIsAdmin(message))) {
-        return;
-      }
-      const taskUserList = await ctx.service.redisTool.getList("taskUserList");
-      if (Array.isArray(taskUserList) && taskUserList.length > 0) {
-        message.say(`定时发送联系人为:${taskUserList.join("\n")}`);
-        console.log(
-          `[${getTimestamp()}]定时发送联系人为:${taskUserList.join("\n")}`
-        );
-        return;
-      } else {
-        message.say(`暂无定时发送联系人`);
-        console.log(`[${getTimestamp()}]暂无定时发送联系人`);
-        return;
-      }
-    } else if (new RegExp("^设置定时发送联系人").test(userMsg)) {
-      if (!(await checkIsAdmin(message))) {
-        return;
-      }
-      let userName = userMsg.replace("设置定时发送联系人", "").trim();
-      let taskUserList = await ctx.service.redisTool.getList("taskUserList");
-      if (!taskUserList.indexOf(userName)) {
-        message.say(`${userName}已经在设置定时发送联系人中了`);
-        console.log(
-          `[${getTimestamp()}]${userName}已经在设置定时发送联系人中了`
-        );
-        return;
-      }
-      wechaty.Contact.find(userName).then(async (contact) => {
-        if (!contact) {
-          message.say(`添加失败，好友中没有${userName}`);
-          console.log(`[${getTimestamp()}]添加失败，好友中没有${userName}`);
-          return;
-        } else {
-          await ctx.service.redisTool.rpush("taskUserList", userName);
-          message.say(`设置${userName}为定时发送联系人成功`);
-          console.log(`[${getTimestamp()}]设置${userName}为定时发送联系人成功`);
-          await contact.say(`${message.talker().name()}设置你为定时发送联系人`);
-          return;
-        }
-      });
-    } else if (new RegExp("^删除定时发送联系人").test(userMsg)) {
-      if (!(await checkIsAdmin(message))) {
-        return;
-      }
-      let userName = userMsg.replace("删除定时发送联系人", "").trim();
-      let count = await ctx.service.redisTool.lrem("taskUserList", 0, userName);
-      if (count > 0) {
-        message.say(`删除${userName}定时发送联系人成功`);
-        console.log(`[${getTimestamp()}]删除${userName}定时发送联系人成功`);
-        return;
-      } else {
-        message.say(`删除失败，找不到${userName}`);
-        console.log(`[${getTimestamp()}]删除失败，找不到${userName}`);
-        return;
-      }
-    } else if (new RegExp("^天气").test(userMsg)) {
-      let city = userMsg.replace("天气", "").trim();
-      const data = await ctx.service.apiTool.tianqi(city);
-      let msg = `城市：${data.province}-${data.city}\n更新时间：${data.update_time}\n天气：${data.weather}\n当前温度：${data.temp}°C\n今日温度：${data.min_temp}°C-${data.max_temp}°C\n日出时间：${data.sunrise}\n日落时间：${data.sunset}\n出行提示：${data.aqi.air_tips}\n小时预报:\n`;
-      for (let i = 0; i < data.hour.length; i++) {
-        msg += `${data.hour[i].time} ${data.hour[i].wea} ${data.hour[i].temp}°C ${data.hour[i].wind} ${data.hour[i].wind_level}\n`;
-      }
-      message.say(msg);
-      return;
-    } else if (new RegExp("^七日天气").test(userMsg)) {
-      let city = userMsg.replace("七日天气", "").trim();
-      const data = await ctx.service.apiTool.tianqiSeven(city);
-      let msg = `城市：${data[0].province}-${data[0].city}\n`;
-      data.forEach((city) => {
-        msg += `***********************************\n日期：${city.date}\n白天：${city.wea_day} ${city.temp_day}°C ${city.wind_day} ${city.wind_day_level}\n夜晚：${city.wea_night} ${city.temp_night}°C ${city.wind_night} ${city.wind_night_level}\n日出时间：${city.sunrise}\n日落时间：${city.sunset}\n`;
-      });
-      message.say(msg);
-      return;
-    } else {
-      try {
-        let msgRecord = [];
-        let history = await ctx.service.chatRedis.getMessages(
-          message.talker().id
-        );
-        if (history.length > 0) {
-          msgRecord = history;
-          if ((history.length - 1) / 2 >= ctx.app.config.aiConfig.chatHistory) {
-            let res = `在${(
-              ctx.app.config.aiConfig.chatInterval / 3600
-            ).toFixed(2)}小时内,您的聊天记录已超过${
-              ctx.app.config.aiConfig.chatHistory
-            }条，请发送"清空聊天记录"后再使用。`;
-            console.log(`[${getTimestamp()}] 回复: ${res}`);
-            message.say(res);
-            return;
-          }
-        } else {
-          msgRecord.push({
-            role: "system",
-            content:
-              "你是xgs,一个智能助手，请根据用户的问题，提供简洁、准确的答案.",
-          });
-          await ctx.service.chatRedis.addMessage(
-            message.talker().id,
-            "你是xgs,一个智能助手，请根据用户的问题，提供简洁、准确的答案.",
-            "system"
-          );
-        }
-        msgRecord.push({
-          role: "user",
-          content: userMsg,
-        });
-        await ctx.service.chatRedis.addMessage(
-          message.talker().id,
-          userMsg,
-          "user"
-        );
-        let res = await ctx.service.ai.sendMsg(msgRecord);
-        if (res) {
-          if (res.error_code) {
-            message.say(JSON.stringify(res));
-            console.log(`[${getTimestamp()}] 报错: ${JSON.stringify(res)}`);
-          } else {
-            if (res.result) {
-              message.say(res.result);
-              await ctx.service.chatRedis.addMessage(
-                message.talker().id,
-                res.result,
-                "assistant"
-              );
-              console.log(`[${getTimestamp()}] 回复: ${res.result}`);
-            }
-          }
-        } else {
-          message.say("生成回复失败");
-        }
-      } catch (error) {
-        console.log(`[${getTimestamp()}] ${error}`);
-        message.say(JSON.stringify(error));
-      }
-    }
+    await handleTextMessage(message);
   }
 };
 

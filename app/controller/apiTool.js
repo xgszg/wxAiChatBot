@@ -27,6 +27,11 @@ class apiTool extends Controller {
     });
     ctx.body = { code: 200, msg: "success", str: msg, data: data };
   }
+  async zaobao() {
+    const { ctx, service } = this;
+    const data = await service.apiTool.zaobao();
+    ctx.body = { code: 200, msg: "success", data: data };
+  }
 }
 
 module.exports = apiTool;
