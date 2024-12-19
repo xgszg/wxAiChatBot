@@ -2,10 +2,15 @@ const { Service } = require("egg");
 
 const { WechatyBuilder, ScanStatus } = require("wechaty");
 const qrcode = require("qrcode-terminal");
-
 let ctx;
 let wechaty;
 let startStatus = false;
+
+const sleep = (time) => {
+  return new Promise((resolve) => {
+    setTimeout(resolve, time);
+  });
+}
 
 const getTimestamp = () => {
   const now = new Date();
@@ -257,12 +262,13 @@ class WechatService extends Service {
     });
     return res.data;
   }
-
+  
   async sendMsg(peoples, message) {
     if (!peoples) return;
     if (Array.isArray(peoples)) {
       peoples.forEach(async (people) => {
         await sayToPeopel(people, message);
+        await sleep(1500);
       });
     } else {
       await sayToPeopel(peoples, message);
