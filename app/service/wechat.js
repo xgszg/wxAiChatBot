@@ -7,13 +7,29 @@ let ctx;
 let wechaty;
 let startStatus = false;
 
-const onMessage = async (message) => {
-  const getTimestamp = () => {
-    const now = new Date();
-    const pad = (num) => String(num).padStart(2, '0');
-    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-  };
+const getTimestamp = () => {
+  const now = new Date();
+  const pad = (num) => String(num).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
+    now.getDate()
+  )} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+};
 
+const checkIsAdmin = async (message) => {
+  if (message.talker().name() != ctx.app.config.aiConfig.adminName) {
+    await message.say("BIG胆，你没有权限操作!");
+    console.log(
+      `[${getTimestamp()}] [${message
+        .talker()
+        .name()}]没有权限查看定时发送联系人`
+    );
+    return false;
+  } else {
+    return true;
+  }
+};
+
+const onMessage = async (message) => {
   if (message.self()) {
     return;
   }
@@ -27,6 +43,63 @@ const onMessage = async (message) => {
     } else if (userMsg == "清空聊天记录") {
       await ctx.service.chatRedis.clearMessages(message.talker().id);
       message.say("记忆已清空");
+    } else if (userMsg == "查看定时发送联系人") {
+      if (!await checkIsAdmin(message)) {
+        return;
+      }
+      const taskUserList = await ctx.service.redisTool.getList("taskUserList");
+      if (Array.isArray(taskUserList) && taskUserList.length > 0) {
+        message.say(`定时发送联系人为:${taskUserList.join("\n")}`);
+        console.log(
+          `[${getTimestamp()}]定时发送联系人为:${taskUserList.join("\n")}`
+        );
+        return;
+      } else {
+        message.say(`暂无定时发送联系人`);
+        console.log(`[${getTimestamp()}]暂无定时发送联系人`);
+        return;
+      }
+    } else if (new RegExp("^设置定时发送联系人").test(userMsg)) {
+      if (!await checkIsAdmin(message)) {
+        return;
+      }
+      let userName = userMsg.replace("设置定时发送联系人", "").trim();
+      let taskUserList = await ctx.service.redisTool.getList("taskUserList");
+      if (!taskUserList.indexOf(userName)) {
+        message.say(`${userName}已经在设置定时发送联系人中了`);
+        console.log(
+          `[${getTimestamp()}]${userName}已经在设置定时发送联系人中了`
+        );
+        return;
+      }
+      wechaty.Contact.find(userName).then(async (contact) => {
+        if (!contact) {
+          message.say(`添加失败，好友中没有${userName}`);
+          console.log(`[${getTimestamp()}]添加失败，好友中没有${userName}`);
+          return;
+        } else {
+          await ctx.service.redisTool.rpush("taskUserList", userName);
+          message.say(`设置${userName}为定时发送联系人成功`);
+          console.log(`[${getTimestamp()}]设置${userName}为定时发送联系人成功`);
+          await contact.say(`${message.talker().name()}设置你为定时发送联系人`);
+          return;
+        }
+      });
+    } else if (new RegExp("^删除定时发送联系人").test(userMsg)) {
+      if (!await checkIsAdmin(message)) {
+        return;
+      }
+      let userName = userMsg.replace("删除定时发送联系人", "").trim();
+      let count = await ctx.service.redisTool.lrem("taskUserList", 0, userName);
+      if (count > 0) {
+        message.say(`删除${userName}定时发送联系人成功`);
+        console.log(`[${getTimestamp()}]删除${userName}定时发送联系人成功`);
+        return;
+      } else {
+        message.say(`删除失败，找不到${userName}`);
+        console.log(`[${getTimestamp()}]删除失败，找不到${userName}`);
+        return;
+      }
     } else {
       try {
         let msgRecord = [];
