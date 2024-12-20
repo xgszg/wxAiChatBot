@@ -35,6 +35,42 @@ const checkIsAdmin = async (message) => {
   }
 };
 
+const handleChatLogic = async (message, userMsg, talkerId) => {
+  // 聊天逻辑处理
+  try {
+    let history = await ctx.service.chatRedis.getMessages(talkerId);
+    if (history.length > 0) {
+      if ((history.length - 1) / 2 >= ctx.app.config.aiConfig.chatHistory) {
+        const res = `在${(ctx.app.config.aiConfig.chatInterval / 3600).toFixed(
+          2
+        )}小时内,您的聊天记录已超过${
+          ctx.app.config.aiConfig.chatHistory
+        }条，请发送"清空聊天记录"后再使用。`;
+        console.log(`[${getTimestamp()}] 回复: ${res}`);
+        return await message.say(res);
+      }
+    } else {
+      history.push({
+        role: "system",
+        content: "你是xgs,一个智能助手，请根据用户的问题，提供简洁、准确的答案.",
+      });
+    }
+    history.push({ role: "user", content: userMsg });
+    await ctx.service.chatRedis.addMessage(talkerId, userMsg, "user");
+    const res = await ctx.service.ai.sendMsg(history);
+    if (res?.result) {
+      await message.say(res.result);
+      await ctx.service.chatRedis.addMessage(talkerId, res.result, "assistant");
+      console.log(`[${getTimestamp()}] 回复: ${res.result}`);
+    } else {
+      await message.say("生成回复失败");
+    }
+  } catch (error) {
+    console.error(`[${getTimestamp()}] ${error}`);
+    await message.say(JSON.stringify(error));
+  }
+};
+
 const handleTextMessage = async (message) => {
   const userMsg = await message.text();
   const talkerId = message.talker().id;
@@ -65,6 +101,11 @@ const handleTextMessage = async (message) => {
       const data = await ctx.service.apiTool.zaobao();
       const zaobao = FileBox.fromUrl(data.image);
       await message.say(zaobao);
+    },
+    舔狗: async () => {
+      const data = await ctx.service.apiTool.dog();
+      const msg = `${data.content}`
+      await message.say(dog);
     },
   };
 
