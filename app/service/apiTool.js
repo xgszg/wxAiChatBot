@@ -2,7 +2,7 @@
  * @Author: zhuhh zhuhh@nengfeng.com.cn
  * @Date: 2024-12-19 14:42:10
  * @LastEditors: zhuhh zhuhh@nengfeng.com.cn
- * @LastEditTime: 2024-12-19 15:18:53
+ * @LastEditTime: 2024-12-20 09:22:22
  * @FilePath: \weChatBot\app\service\apiTool.js
  * @Description: API工具
  */
@@ -54,6 +54,23 @@ class apiTool extends Service {
     const { ctx } = this;
     const { data } = await ctx.curl(
       `${this.baseUrl}/api/zaobao?token=${this.token}`,
+      {
+        method: "GET",
+        timeout: 30000,
+        dataType: "json",
+      }
+    );
+    return data.data;
+  }
+
+  /**
+   * 随机获取舔狗消息
+   * @returns {Promise<Object>} 返回舔狗消息的Promise
+   */
+  async dog() {
+    const { ctx } = this;
+    const { data } = await ctx.curl(
+      `${this.baseUrl}/api/dog?token=${this.token}`,
       {
         method: "GET",
         timeout: 30000,

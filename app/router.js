@@ -20,4 +20,5 @@ module.exports = app => {
   router.get('/apiTool/tianqi', controller.apiTool.tianqi);
   router.get('/apiTool/tianqiSeven', controller.apiTool.tianqiSeven);
   router.get('/apiTool/zaobao', controller.apiTool.zaobao);
+  router.get('/apiTool/dog', controller.apiTool.dog);
 };

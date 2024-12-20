@@ -32,6 +32,12 @@ class apiTool extends Controller {
     const data = await service.apiTool.zaobao();
     ctx.body = { code: 200, msg: "success", data: data };
   }
+
+  async dog() {
+    const { ctx, service } = this;
+    const data = await service.apiTool.dog();
+    ctx.body = { code: 200, msg: "success", data: data };
+  }
 }
 
 module.exports = apiTool;
