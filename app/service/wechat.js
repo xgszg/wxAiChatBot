@@ -107,6 +107,14 @@ const handleTextMessage = async (message) => {
       const msg = `${data.content}🐶🐶🐶`
       await message.say(msg);
     },
+    微博热搜: async () => {
+      const data = await ctx.service.apiTool.wbHot();
+      const msg = `更新时间:${data.update_time}\n`
+      for (let i = 0; i < data.list.length; i++) {
+        msg += `***********************************\n${data.list[i].index}、${data.list[i].title} 🔥${data.list[i].hot}\n地址：${data.list[i].url}\n`;
+      }
+      await message.say(msg);
+    },
   };
 
   const dynamicCommands = [

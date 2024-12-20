@@ -11,11 +11,11 @@ const Service = require("egg").Service;
 class apiTool extends Service {
   baseUrl = this.ctx.app.config.toolConfig.baseURL;
   token = this.ctx.app.config.toolConfig.token;
-  
+
   /**
    * 天气查询接口
    * @param {*} city 查询城市
-   * @returns 
+   * @returns
    */
   async tianqi(city) {
     const { ctx } = this;
@@ -32,7 +32,7 @@ class apiTool extends Service {
   /**
    * 7天天气预报
    * @param {*} city 查询城市
-   * @returns 
+   * @returns
    */
   async tianqiSeven(city) {
     const { ctx } = this;
@@ -78,6 +78,25 @@ class apiTool extends Service {
       }
     );
     return data.data;
+  }
+  /**
+   * 获取微博热榜
+   * @returns {Promise<Object>}
+   */
+  async wbHot() {
+    const { ctx } = this;
+    const { data } = await ctx.curl(
+      `https://api.vvhan.com/api/hotlist/wbHot?time=${Date.now()}`,
+      {
+        method: "GET",
+        timeout: 30000,
+        dataType: "json",
+      }
+    );
+    return {
+      update_time: data.update_time,
+      list: data.data,
+    };
   }
 }
 

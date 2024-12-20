@@ -21,8 +21,8 @@ class apiTool extends Controller {
       ctx.throw(400, "city是必需的");
     }
     const data = await service.apiTool.tianqiSeven(city);
-    let msg =  `城市：${data[0].province}-${data[0].city}\n`
-    data.forEach(city => {
+    let msg = `城市：${data[0].province}-${data[0].city}\n`;
+    data.forEach((city) => {
       msg += `日期：${city.date}\n  白天：${city.wea_day} ${city.temp_day}°C ${city.wind_day} ${city.wind_day_level}\n  夜晚：${city.wea_night} ${city.temp_night}°C ${city.wind_night} ${city.wind_night_level}\n  日出时间：${city.sunrise}\n  日落时间：${city.sunset}\n`;
     });
     ctx.body = { code: 200, msg: "success", str: msg, data: data };
@@ -36,6 +36,12 @@ class apiTool extends Controller {
   async dog() {
     const { ctx, service } = this;
     const data = await service.apiTool.dog();
+    ctx.body = { code: 200, msg: "success", data: data };
+  }
+
+  async wbHot() {
+    const { ctx, service } = this;
+    const data = await service.apiTool.wbHot();
     ctx.body = { code: 200, msg: "success", data: data };
   }
 }
