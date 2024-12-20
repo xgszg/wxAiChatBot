@@ -104,8 +104,8 @@ const handleTextMessage = async (message) => {
     },
     舔一舔: async () => {
       const data = await ctx.service.apiTool.dog();
-      const msg = `${data.content}`
-      await `${message.say(msg)}🐶🐶🐶`;
+      const msg = `${data.content}🐶🐶🐶`
+      await message.say(msg);
     },
   };
 
