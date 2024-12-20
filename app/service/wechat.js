@@ -102,10 +102,10 @@ const handleTextMessage = async (message) => {
       const zaobao = FileBox.fromUrl(data.image);
       await message.say(zaobao);
     },
-    舔狗: async () => {
+    舔一舔: async () => {
       const data = await ctx.service.apiTool.dog();
       const msg = `${data.content}`
-      await message.say(dog);
+      await `${message.say(msg)}🐶🐶🐶`;
     },
   };
 
