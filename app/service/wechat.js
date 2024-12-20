@@ -52,7 +52,8 @@ const handleChatLogic = async (message, userMsg, talkerId) => {
     } else {
       history.push({
         role: "system",
-        content: "你是xgs,一个智能助手，请根据用户的问题，提供简洁、准确的答案.",
+        content:
+          "你是xgs,一个智能助手，请根据用户的问题，提供简洁、准确的答案.",
       });
     }
     history.push({ role: "user", content: userMsg });
@@ -104,14 +105,22 @@ const handleTextMessage = async (message) => {
     },
     舔一舔: async () => {
       const data = await ctx.service.apiTool.dog();
-      const msg = `${data.content}🐶🐶🐶`
+      const msg = `${data.content}🐶🐶🐶`;
       await message.say(msg);
     },
     微博热搜: async () => {
+      message.say(`请稍等...正在获取中`);
       const data = await ctx.service.apiTool.wbHot();
-      const msg = `更新时间:${data.update_time}\n`
-      for (let i = 0; i < data.list.length; i++) {
-        msg += `***********************************\n${data.list[i].index}、${data.list[i].title} 🔥${data.list[i].hot}\n地址：${data.list[i].url}\n`;
+      let msg = `更新时间:${data.update_time}\n`;
+      console.log("获取到的数据：", data.list[0]);
+      for (
+        let i = 0;
+        i < (data.list.length > 10 ? 10 : data.list.length);
+        i++
+      ) {
+        msg += `***********************************\n${i + 1}、${
+          data.list[i].title
+        } 🔥${data.list[i].hot}\n地址：${data.list[i].url}\n`;
       }
       await message.say(msg);
     },
