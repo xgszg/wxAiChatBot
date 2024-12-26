@@ -35,35 +35,94 @@ const checkIsAdmin = async (message) => {
   }
 };
 
+const handleChatLogic = async (message, userMsg, talkerId) => {
+  // 聊天逻辑处理
+  try {
+    let history = await ctx.service.chatRedis.getMessages(talkerId);
+    if (history.length > 0) {
+      if ((history.length - 1) / 2 >= ctx.app.config.aiConfig.chatHistory) {
+        const res = `在${(ctx.app.config.aiConfig.chatInterval / 3600).toFixed(
+          2
+        )}小时内,您的聊天记录已超过${
+          ctx.app.config.aiConfig.chatHistory
+        }条，请发送"清空聊天记录"后再使用。`;
+        console.log(`[${getTimestamp()}] 回复: ${res}`);
+        return await message.say(res);
+      }
+    } else {
+      history.push({
+        role: "system",
+        content:
+          "你是xgs,一个智能助手，请根据用户的问题，提供简洁、准确的答案.",
+      });
+    }
+    history.push({ role: "user", content: userMsg });
+    await ctx.service.chatRedis.addMessage(talkerId, userMsg, "user");
+    const res = await ctx.service.ai.sendMsg(history);
+    if (res?.result) {
+      await message.say(res.result);
+      await ctx.service.chatRedis.addMessage(talkerId, res.result, "assistant");
+      console.log(`[${getTimestamp()}] 回复: ${res.result}`);
+    } else {
+      await message.say("生成回复失败");
+    }
+  } catch (error) {
+    console.error(`[${getTimestamp()}] ${error}`);
+    await message.say(JSON.stringify(error));
+  }
+};
+
 const handleTextMessage = async (message) => {
   const userMsg = await message.text();
   const talkerId = message.talker().id;
 
   const commands = {
-    "摸鱼": async () => {
+    摸鱼: async () => {
       const msg = await ctx.service.wechat.moyuban();
       await message.say(msg);
       await message.say(
         `如需订阅消息请发送"订阅 摸鱼"即可每日自动给您发送摸鱼信息，如果要取消订阅请发送"取消订阅 摸鱼"即可。`
       );
     },
-    "清空聊天记录": async () => {
+    清空聊天记录: async () => {
       await ctx.service.chatRedis.clearMessages(talkerId);
       await message.say("记忆已清空");
     },
-    "查看定时发送联系人": async () => {
+    查看定时发送联系人: async () => {
       if (!(await checkIsAdmin(message))) return;
       const taskUserList = await ctx.service.redisTool.getList("taskUserList");
-      const response = taskUserList.length > 0
-        ? `定时发送联系人为:\n${taskUserList.join("\n")}`
-        : `暂无定时发送联系人`;
+      const response =
+        taskUserList.length > 0
+          ? `定时发送联系人为:\n${taskUserList.join("\n")}`
+          : `暂无定时发送联系人`;
       console.log(`[${getTimestamp()}] ${response}`);
       await message.say(response);
     },
-    "早报": async () => {
+    早报: async () => {
       const data = await ctx.service.apiTool.zaobao();
       const zaobao = FileBox.fromUrl(data.image);
       await message.say(zaobao);
+    },
+    舔一舔: async () => {
+      const data = await ctx.service.apiTool.dog();
+      const msg = `${data.content}🐶🐶🐶`;
+      await message.say(msg);
+    },
+    微博热搜: async () => {
+      message.say(`请稍等...正在获取中`);
+      const data = await ctx.service.apiTool.wbHot();
+      let msg = `更新时间:${data.update_time}\n`;
+      console.log("获取到的数据：", data.list[0]);
+      for (
+        let i = 0;
+        i < (data.list.length > 10 ? 10 : data.list.length);
+        i++
+      ) {
+        msg += `***********************************\n${i + 1}、${
+          data.list[i].title
+        } 🔥${data.list[i].hot}\n地址：${data.list[i].url}\n`;
+      }
+      await message.say(msg);
     },
   };
 
@@ -73,7 +132,9 @@ const handleTextMessage = async (message) => {
       handler: async () => {
         if (!(await checkIsAdmin(message))) return;
         const userName = userMsg.replace("设置定时发送联系人", "").trim();
-        const taskUserList = await ctx.service.redisTool.getList("taskUserList");
+        const taskUserList = await ctx.service.redisTool.getList(
+          "taskUserList"
+        );
         if (taskUserList.includes(userName)) {
           return await message.say(`${userName}已经在设置定时发送联系人中了`);
         }
@@ -91,10 +152,15 @@ const handleTextMessage = async (message) => {
       handler: async () => {
         if (!(await checkIsAdmin(message))) return;
         const userName = userMsg.replace("删除定时发送联系人", "").trim();
-        const count = await ctx.service.redisTool.lrem("taskUserList", 0, userName);
-        const response = count > 0
-          ? `删除${userName}定时发送联系人成功`
-          : `删除失败，找不到${userName}`;
+        const count = await ctx.service.redisTool.lrem(
+          "taskUserList",
+          0,
+          userName
+        );
+        const response =
+          count > 0
+            ? `删除${userName}定时发送联系人成功`
+            : `删除失败，找不到${userName}`;
         console.log(`[${getTimestamp()}] ${response}`);
         await message.say(response);
       },
@@ -104,9 +170,19 @@ const handleTextMessage = async (message) => {
       handler: async () => {
         const city = userMsg.replace("天气", "").trim();
         const data = await ctx.service.apiTool.tianqi(city);
-        let msg = `城市：${data.province}-${data.city}\n更新时间：${data.update_time}\n天气：${data.weather}\n当前温度：${data.temp}°C\n今日温度：${data.min_temp}°C-${data.max_temp}°C\n日出时间：${data.sunrise}\n日落时间：${data.sunset}\n出行提示：${data.aqi.air_tips}\n小时预报:\n`;
+        let msg = `城市：${data.province}-${data.city}\n更新时间：${
+          data.update_time || "暂无数据"
+        }\n天气：${data.weather || "暂无数据"}\n当前温度：${
+          data.temp || "暂无数据"
+        }°C\n今日温度：${data.min_temp || "暂无数据"}°C-${
+          data.max_temp || "暂无数据"
+        }°C\n日出时间：${data.sunrise || "暂无数据"}\n日落时间：${
+          data.sunset || "暂无数据"
+        }\n出行提示：${data.aqi.air_tips || "暂无数据"}\n小时预报:\n`;
         data.hour.forEach((hour) => {
-          msg += `${hour.time} ${hour.wea} ${hour.temp}°C ${hour.wind} ${hour.wind_level}\n`;
+          msg += `${hour.time} ${hour.wea || "暂无数据"} ${
+            hour.temp || "暂无数据"
+          }°C ${hour.wind || "暂无数据"} ${hour.wind_level || "暂无数据"}\n`;
         });
         await message.say(msg);
       },
@@ -118,9 +194,58 @@ const handleTextMessage = async (message) => {
         const data = await ctx.service.apiTool.tianqiSeven(city);
         let msg = `城市：${data[0].province}-${data[0].city}\n`;
         data.forEach((city) => {
-          msg += `***********************************\n日期：${city.date}\n白天：${city.wea_day} ${city.temp_day}°C ${city.wind_day} ${city.wind_day_level}\n夜晚：${city.wea_night} ${city.temp_night}°C ${city.wind_night} ${city.wind_night_level}\n日出时间：${city.sunrise}\n日落时间：${city.sunset}\n`;
+          msg += `***********************************\n日期：${
+            city.date
+          }\n白天：${city.wea_day || "暂无数据"} ${
+            city.temp_day || "暂无数据"
+          }°C ${city.wind_day || "暂无数据"} ${
+            city.wind_day_level || "暂无数据"
+          }\n夜晚：${city.wea_night || "暂无数据"} ${
+            city.temp_night || "暂无数据"
+          }°C ${city.wind_night || "暂无数据"} ${
+            city.wind_night_level || "暂无数据"
+          }\n日出时间：${city.sunrise || "暂无数据"}\n日落时间：${
+            city.sunset || "暂无数据"
+          }\n`;
         });
         await message.say(msg);
+      },
+    },
+    {
+      regex: /^订阅/,
+      handler: async () => {
+        const type = userMsg.replace("订阅", "").trim();
+        const userName = message.talker().name();
+        if (type == "摸鱼") {
+          const taskUserList = await ctx.service.redisTool.getList(
+            "taskUserList"
+          );
+          if (taskUserList.includes(userName)) {
+            return await message.say(`请勿重复订阅`);
+          }
+          await ctx.service.redisTool.rpush("taskUserList", userName);
+        }
+        console.log(
+          `[${getTimestamp()}] ${userName}订阅${type}成功，如要取消订阅请发送"取消订阅 ${type}"`
+        );
+        await message.say(`订阅${type}成功`);
+      },
+    },
+    {
+      regex: /^取消订阅/,
+      handler: async () => {
+        const type = userMsg.replace("取消订阅", "").trim();
+        const userName = message.talker().name();
+        let count = 0;
+        if (type == "摸鱼") {
+          count = await ctx.service.redisTool.lrem("taskUserList", 0, userName);
+        }
+        const response =
+          count > 0
+            ? `取消订阅${type}成功，如要重新订阅请发送"订阅 ${type}"`
+            : `取消失败,你没有订阅${type}`;
+        console.log(`[${getTimestamp()}] ${userName}取消订阅${type}成功`);
+        await message.say(response);
       },
     },
   ];

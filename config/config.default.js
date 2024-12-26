@@ -2,7 +2,7 @@
  * @Author: zhuhh zhuhh@nengfeng.com.cn
  * @Date: 2024-12-10 10:58:33
  * @LastEditors: zhuhh zhuhh@nengfeng.com.cn
- * @LastEditTime: 2024-12-18 16:27:10
+ * @LastEditTime: 2024-12-25 16:13:57
  * @FilePath: \weChatBot\config\config.default.js
  * @Description:
  */
@@ -47,7 +47,7 @@ module.exports = (appInfo) => {
     isAutoAcceptFriendship: true, // 是否自动通过好友申请
     taskUserList: ["小怪兽"], // 定时任务发送用户微信昵称
     chatInterval: 3600, // 记录多少秒以内的对话（单位：秒）
-    chatHistory: 100, // 规定时间内最多对话多少次
+    chatHistory: 10, // 规定时间内最多对话多少次
   };
 
   config.toolConfig = {
